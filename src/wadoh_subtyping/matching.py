@@ -17,15 +17,9 @@ class MainResult:
     fuzzy_without_demo_df: pl.DataFrame
     fuzzy_matched_none: pl.DataFrame
     fuzzy_matched_roster: pl.DataFrame
-    fuzzy_matched_review_df_full: pl.DataFrame
-    fuzzy_without_demo_df_full: pl.DataFrame
-    fuzzy_matched_none_full: pl.DataFrame
-    fuzzy_matched_roster_full: pl.DataFrame
     id_matched: pl.DataFrame
-    id_matched_full: pl.DataFrame
     respnet_explode: pl.DataFrame
     combined_roster: pl.DataFrame
-    # send_to_roster: pl.DataFrame
 
 def match_phl(pull_res,w_res):
     """ Match PHL
@@ -46,7 +40,7 @@ def match_phl(pull_res,w_res):
         a Polars dataframe of records that had a 1-1 perfect match
     transformed_df: pl.DataFrame
         a Polars dataframe of the original transformed records
-    submissions_to_fuzzy: pl.DataFrame
+    submissions: pl.DataFrame
         the original pre-transformation records
     pull_res: class
         class that contains all the original table pulls
@@ -91,12 +85,12 @@ def match_phl(pull_res,w_res):
     # )
     
     fuzzy_init = dfm.DataFrameMatcher(
-        df_src=w_res.submissions_to_fuzzy, # use temp_remove_col_date when gates of hell open
+        df_src=w_res.submissions, # use temp_remove_col_date when gates of hell open
         df_ref=pull_res.respnet,
-        first_name=('PatientFirstName_og_transform', 'FIRST_NAME'),
-        last_name=('PatientLastName_og_transform', 'LAST_NAME'),
-        dob=('PatientBirthDate_og_transform','BIRTH_DATE'),
-        spec_col_date=('SpecimenDateCollected_og_transform', 'SPECIMEN_COLLECTION_DTTM'),
+        first_name=('PatientFirstName', 'FIRST_NAME'),
+        last_name=('PatientLastName', 'LAST_NAME'),
+        dob=('PatientBirthDate','BIRTH_DATE'),
+        spec_col_date=('SpecimenDateCollected', 'SPECIMEN_COLLECTION_DTTM'),
         key='submission_number',
         threshold=80  # set what kind of fuzzy threshold you want, 100 being exact match
     )
@@ -165,12 +159,12 @@ def match_phl(pull_res,w_res):
             fuzzy_matched_none.select(mrn_base_cols),
             fuzzy_without_demo_df.select(mrn_base_cols)
         ])
-        .join(w_res.submissions_to_fuzzy, how='left',on='submission_number')
+        .join(w_res.submissions, how='left',on='submission_number')
         .filter(
-            (pl.col('SubmitterPatientNumber_og_transform').is_not_null()) &
-            (pl.col('SubmitterPatientNumber_og_transform') != "")
+            (pl.col('SubmitterPatientNumber').is_not_null()) &
+            (pl.col('SubmitterPatientNumber') != "")
         )
-        .select(mrn_base_cols + ['SubmitterPatientNumber_og_transform','PatientFirstName_og_transform','PatientLastName_og_transform','SpecimenDateCollected_og_transform','SpecimenDateReceived_og_transform'])
+        .select(mrn_base_cols + ['SubmitterPatientNumber','PatientFirstName','PatientLastName','SpecimenDateCollected','SpecimenDateReceived'])
     )
 
     # if records did not match in fuzzy matching and they have an MRN number, then try to send through to MRN matching?
@@ -189,7 +183,7 @@ def match_phl(pull_res,w_res):
     id_list = (
         match_by_mrn
         .unpivot(
-            on=['PatientFirstName_og_transform','PatientLastName_og_transform','SubmitterPatientNumber_og_transform'],
+            on=['PatientFirstName','PatientLastName','SubmitterPatientNumber'],
             index='submission_number',
             value_name='MRN'
         )
@@ -225,136 +219,18 @@ def match_phl(pull_res,w_res):
 
     print(f"\n {id_matched.height} records matched on MRN")
     
-    # get the original transformed columns
-    # need these because i want the fuzzy functions to not need to deal with any extra columns
-    # things get confusing enough with the columns that fuzzy produces itself, so make it as simple as possible,
-    # then join back the original data after.
-    # this should help with carrying fuzzy over to other pathogen workflows too
-    og_data = (
-        w_res.no_qa_issues
-        .select([
-            'submission_number',
-            # 'internal_create_date', # don't need this since it will get brought in from the other data
-            # 'WDRS_RESULT_og_transform',
-            # 'WDRS_TEST_PERFORMED_og_transform',
-            # 'WDRS_SPECIMEN_SOURCE_og_transform',
-            # 'WDRS_SPECIMEN_TYPE_og_transform',
-            # 'SPECIMEN_TYPE_og_transform',
-            # 'SPECIMEN_COLLECTION_DTTM_og_transform',
-            # 'SPECIMEN_RECEIVED_DTTM_og_transform',
-            # 'SUBMITTER_og_transform',
-            # 'SUBMITTER_OTHER_og_transform',
-            # 'WDRS_PERFORMING_ORG_og_transform',
-            # 'WDRS_RESULT_SUMMARY_og_transform',
-            # 'SPECIMEN_SOURCE_SITE_og_transform',
-            # 'PERFORMING_LAB_ENTIRE_REPORT_og_transform',
-            # 'TEST_PERFORMED_DESC_og_transform',
-            # 'TEST_RESULT_og_transform',
-            cs.contains('og_transform')
-        ])
-    )
-
-    if len(id_matched) > 0:
-        # rejoin matches to roster dataframe
-        id_matched_full = (
-            id_matched.with_columns(pl.col('submission_number').cast(pl.String)) # need to cast as str since it freaks out with null col joins
-                .join(
-                    og_data,
-                    on='submission_number',
-                    how='left'
-                )
-                # need to manually add the internal_create_date
-                .with_columns(
-                    internal_create_date=date.today()
-                )
-                .select([
-                    'submission_number',
-                    'internal_create_date', # don't need this since it will get brought in from the other data
-                    'CASE_ID',
-                    # 'WDRS_RESULT',
-                    # 'WDRS_TEST_PERFORMED',
-                    # 'WDRS_SPECIMEN_SOURCE',
-                    # 'WDRS_SPECIMEN_TYPE',
-                    # 'SPECIMEN_TYPE',
-                    # 'SPECIMEN_COLLECTION_DTTM',
-                    # 'SPECIMEN_RECEIVED_DTTM',
-                    # 'SUBMITTER',
-                    # 'SUBMITTER_OTHER',
-                    # 'WDRS_PERFORMING_ORG',
-                    # 'WDRS_RESULT_SUMMARY',
-                    # 'SPECIMEN_SOURCE_SITE',
-                    # 'PERFORMING_LAB_ENTIRE_REPORT',
-                    # 'TEST_PERFORMED_DESC',
-                    # 'TEST_RESULT'
-                    cs.contains('_og_transform')
-            ])
-            .unique()
-        )
-    else:
-        id_matched_full = pl.DataFrame()
-
-    if len(fuzzy_matched_roster) > 0:
-        # rejoin matches to roster dataframe
-        fuzzy_matched_roster_full = (
-            fuzzy_matched_roster.with_columns(pl.col('submission_number').cast(pl.String)) # need to cast as str since it freaks out with null col joins
-            .join(
-                og_data,
-                on='submission_number',
-                how='left'
-            )
-        )
-    else:
-        fuzzy_matched_roster_full = pl.DataFrame()
-
-    if len(fuzzy_matched_roster_full)>0 and len(id_matched_full)>0:
-        temp = pl.concat([fuzzy_matched_roster_full,id_matched_full],how='diagonal')
+    
+    if len(fuzzy_matched_roster)>0 and len(id_matched)>0:
+        temp = pl.concat([fuzzy_matched_roster,id_matched],how='diagonal')
         # rejoin matches to roster dataframe
         combined_roster = temp.unique()
-    elif len(fuzzy_matched_roster_full)>0 and len(id_matched_full)==0:
+    elif len(fuzzy_matched_roster)>0 and len(id_matched)==0:
         # rejoin matches to roster dataframe
-        combined_roster = fuzzy_matched_roster_full.unique()
-    elif len(fuzzy_matched_roster_full)==0 and len(id_matched_full)>0:
-        combined_roster = id_matched_full.unique()
-    elif len(fuzzy_matched_roster_full)==0 and len(id_matched_full)==0:
+        combined_roster = fuzzy_matched_roster.unique()
+    elif len(fuzzy_matched_roster)==0 and len(id_matched)>0:
+        combined_roster = id_matched.unique()
+    elif len(fuzzy_matched_roster)==0 and len(id_matched)==0:
         combined_roster = pl.DataFrame()
-    
-    if len(fuzzy_matched_none) > 0:
-        # rejoin matches to no match dataframe
-        fuzzy_matched_none_full = (
-            fuzzy_matched_none.with_columns(pl.col('submission_number').cast(pl.String)) # need to cast as str since it freaks out with null col joins
-            .join(
-                og_data,
-                on='submission_number',
-                how='left'
-            )
-        )
-    else:
-        fuzzy_matched_none_full = pl.DataFrame()
-
-    if len(fuzzy_matched_review_df) > 0:
-        # rejoin matches to matched review dataframe
-        fuzzy_matched_review_df_full = (
-            fuzzy_matched_review_df.with_columns(pl.col('submission_number').cast(pl.String)) # need to cast as str since it freaks out with null col joins
-            .join(
-                og_data,
-                on='submission_number',
-                how='left'
-            )
-        )
-    else:
-        fuzzy_matched_review_df_full = pl.DataFrame()
-    
-    if len(fuzzy_without_demo_df) > 0:
-        fuzzy_without_demo_df_full = (
-            fuzzy_without_demo_df.with_columns(pl.col('submission_number').cast(pl.String)) # need to cast as str since it freaks out with null col joins
-            .join(
-                og_data,
-                on='submission_number',
-                how='left'
-            )
-        )
-    else:
-        fuzzy_without_demo_df_full = pl.DataFrame()
 
     return MainResult(
         pull_res=pull_res,
@@ -363,13 +239,7 @@ def match_phl(pull_res,w_res):
         fuzzy_without_demo_df=fuzzy_without_demo_df.with_columns((cs.integer()).cast(pl.String)), 
         fuzzy_matched_none=fuzzy_matched_none.with_columns((cs.integer()).cast(pl.String)), 
         fuzzy_matched_roster=fuzzy_matched_roster.with_columns((cs.integer()).cast(pl.String)),
-        fuzzy_matched_review_df_full=fuzzy_matched_review_df_full.with_columns((cs.integer()).cast(pl.String)), 
-        fuzzy_without_demo_df_full=fuzzy_without_demo_df_full.with_columns((cs.integer()).cast(pl.String)), 
-        fuzzy_matched_none_full= fuzzy_matched_none_full.with_columns((cs.integer()).cast(pl.String)), 
-        fuzzy_matched_roster_full=fuzzy_matched_roster_full.with_columns((cs.integer()).cast(pl.String)),
         id_matched=id_matched.with_columns((cs.integer()).cast(pl.String)),
-        id_matched_full=id_matched_full.with_columns((cs.integer()).cast(pl.String)),
         respnet_explode=respnet_explode.with_columns((cs.integer()).cast(pl.String)),
         combined_roster=combined_roster.with_columns((cs.integer()).cast(pl.String))
-        # send_to_roster=send_to_roster
     )
