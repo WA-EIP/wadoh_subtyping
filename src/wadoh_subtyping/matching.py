@@ -93,10 +93,10 @@ def match_phl(pull_res,w_res):
     fuzzy_init = dfm.DataFrameMatcher(
         df_src=w_res.submissions_to_fuzzy, # use temp_remove_col_date when gates of hell open
         df_ref=pull_res.respnet,
-        first_name=('PatientFirstName', 'FIRST_NAME'),
-        last_name=('PatientLastName', 'LAST_NAME'),
-        dob=('PatientBirthDate','BIRTH_DATE'),
-        spec_col_date=('SpecimenDateCollected', 'SPECIMEN_COLLECTION_DTTM'),
+        first_name=('PatientFirstName_og_transform', 'FIRST_NAME'),
+        last_name=('PatientLastName_og_transform', 'LAST_NAME'),
+        dob=('PatientBirthDate_og_transform','BIRTH_DATE'),
+        spec_col_date=('SpecimenDateCollected_og_transform', 'SPECIMEN_COLLECTION_DTTM'),
         key='submission_number',
         threshold=80  # set what kind of fuzzy threshold you want, 100 being exact match
     )
@@ -167,10 +167,10 @@ def match_phl(pull_res,w_res):
         ])
         .join(w_res.submissions_to_fuzzy, how='left',on='submission_number')
         .filter(
-            (pl.col('SubmitterPatientNumber').is_not_null()) &
-            (pl.col('SubmitterPatientNumber') != "")
+            (pl.col('SubmitterPatientNumber_og_transform').is_not_null()) &
+            (pl.col('SubmitterPatientNumber_og_transform') != "")
         )
-        .select(mrn_base_cols + ['SubmitterPatientNumber','PatientFirstName','PatientLastName','SpecimenDateCollected','SpecimenDateReceived'])
+        .select(mrn_base_cols + ['SubmitterPatientNumber_og_transform','PatientFirstName_og_transform','PatientLastName_og_transform','SpecimenDateCollected_og_transform','SpecimenDateReceived_og_transform'])
     )
 
     # if records did not match in fuzzy matching and they have an MRN number, then try to send through to MRN matching?
@@ -189,7 +189,7 @@ def match_phl(pull_res,w_res):
     id_list = (
         match_by_mrn
         .unpivot(
-            on=['PatientFirstName','PatientLastName','SubmitterPatientNumber'],
+            on=['PatientFirstName_og_transform','PatientLastName_og_transform','SubmitterPatientNumber_og_transform'],
             index='submission_number',
             value_name='MRN'
         )
@@ -235,22 +235,22 @@ def match_phl(pull_res,w_res):
         .select([
             'submission_number',
             # 'internal_create_date', # don't need this since it will get brought in from the other data
-            'WDRS_RESULT',
-            'WDRS_TEST_PERFORMED',
-            'WDRS_SPECIMEN_SOURCE',
-            'WDRS_SPECIMEN_TYPE',
-            'SPECIMEN_TYPE',
-            'SPECIMEN_COLLECTION_DTTM',
-            'SPECIMEN_RECEIVED_DTTM',
-            'SUBMITTER',
-            'SUBMITTER_OTHER',
-            'WDRS_PERFORMING_ORG',
-            'WDRS_RESULT_SUMMARY',
-            'SPECIMEN_SOURCE_SITE',
-            'PERFORMING_LAB_ENTIRE_REPORT',
-            'TEST_PERFORMED_DESC',
-            'TEST_RESULT',
-            cs.contains('qa_')
+            # 'WDRS_RESULT_og_transform',
+            # 'WDRS_TEST_PERFORMED_og_transform',
+            # 'WDRS_SPECIMEN_SOURCE_og_transform',
+            # 'WDRS_SPECIMEN_TYPE_og_transform',
+            # 'SPECIMEN_TYPE_og_transform',
+            # 'SPECIMEN_COLLECTION_DTTM_og_transform',
+            # 'SPECIMEN_RECEIVED_DTTM_og_transform',
+            # 'SUBMITTER_og_transform',
+            # 'SUBMITTER_OTHER_og_transform',
+            # 'WDRS_PERFORMING_ORG_og_transform',
+            # 'WDRS_RESULT_SUMMARY_og_transform',
+            # 'SPECIMEN_SOURCE_SITE_og_transform',
+            # 'PERFORMING_LAB_ENTIRE_REPORT_og_transform',
+            # 'TEST_PERFORMED_DESC_og_transform',
+            # 'TEST_RESULT_og_transform',
+            cs.contains('og_transform')
         ])
     )
 
@@ -271,21 +271,22 @@ def match_phl(pull_res,w_res):
                     'submission_number',
                     'internal_create_date', # don't need this since it will get brought in from the other data
                     'CASE_ID',
-                    'WDRS_RESULT',
-                    'WDRS_TEST_PERFORMED',
-                    'WDRS_SPECIMEN_SOURCE',
-                    'WDRS_SPECIMEN_TYPE',
-                    'SPECIMEN_TYPE',
-                    'SPECIMEN_COLLECTION_DTTM',
-                    'SPECIMEN_RECEIVED_DTTM',
-                    'SUBMITTER',
-                    'SUBMITTER_OTHER',
-                    'WDRS_PERFORMING_ORG',
-                    'WDRS_RESULT_SUMMARY',
-                    'SPECIMEN_SOURCE_SITE',
-                    'PERFORMING_LAB_ENTIRE_REPORT',
-                    'TEST_PERFORMED_DESC',
-                    'TEST_RESULT'
+                    # 'WDRS_RESULT',
+                    # 'WDRS_TEST_PERFORMED',
+                    # 'WDRS_SPECIMEN_SOURCE',
+                    # 'WDRS_SPECIMEN_TYPE',
+                    # 'SPECIMEN_TYPE',
+                    # 'SPECIMEN_COLLECTION_DTTM',
+                    # 'SPECIMEN_RECEIVED_DTTM',
+                    # 'SUBMITTER',
+                    # 'SUBMITTER_OTHER',
+                    # 'WDRS_PERFORMING_ORG',
+                    # 'WDRS_RESULT_SUMMARY',
+                    # 'SPECIMEN_SOURCE_SITE',
+                    # 'PERFORMING_LAB_ENTIRE_REPORT',
+                    # 'TEST_PERFORMED_DESC',
+                    # 'TEST_RESULT'
+                    cs.contains('_og_transform')
             ])
             .unique()
         )
@@ -358,17 +359,17 @@ def match_phl(pull_res,w_res):
     return MainResult(
         pull_res=pull_res,
         w_res=w_res,
-        fuzzy_matched_review_df=fuzzy_matched_review_df, 
-        fuzzy_without_demo_df=fuzzy_without_demo_df, 
-        fuzzy_matched_none=fuzzy_matched_none, 
-        fuzzy_matched_roster=fuzzy_matched_roster,
-        fuzzy_matched_review_df_full=fuzzy_matched_review_df_full, 
-        fuzzy_without_demo_df_full=fuzzy_without_demo_df_full, 
-        fuzzy_matched_none_full= fuzzy_matched_none_full, 
-        fuzzy_matched_roster_full=fuzzy_matched_roster_full,
-        id_matched=id_matched,
-        id_matched_full=id_matched_full,
-        respnet_explode=respnet_explode,
-        combined_roster=combined_roster
+        fuzzy_matched_review_df=fuzzy_matched_review_df.with_columns((cs.integer()).cast(pl.String)), 
+        fuzzy_without_demo_df=fuzzy_without_demo_df.with_columns((cs.integer()).cast(pl.String)), 
+        fuzzy_matched_none=fuzzy_matched_none.with_columns((cs.integer()).cast(pl.String)), 
+        fuzzy_matched_roster=fuzzy_matched_roster.with_columns((cs.integer()).cast(pl.String)),
+        fuzzy_matched_review_df_full=fuzzy_matched_review_df_full.with_columns((cs.integer()).cast(pl.String)), 
+        fuzzy_without_demo_df_full=fuzzy_without_demo_df_full.with_columns((cs.integer()).cast(pl.String)), 
+        fuzzy_matched_none_full= fuzzy_matched_none_full.with_columns((cs.integer()).cast(pl.String)), 
+        fuzzy_matched_roster_full=fuzzy_matched_roster_full.with_columns((cs.integer()).cast(pl.String)),
+        id_matched=id_matched.with_columns((cs.integer()).cast(pl.String)),
+        id_matched_full=id_matched_full.with_columns((cs.integer()).cast(pl.String)),
+        respnet_explode=respnet_explode.with_columns((cs.integer()).cast(pl.String)),
+        combined_roster=combined_roster.with_columns((cs.integer()).cast(pl.String))
         # send_to_roster=send_to_roster
     )

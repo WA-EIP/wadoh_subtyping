@@ -2,6 +2,8 @@ import polars as pl
 import polars.selectors as cs
 from wadoh_subtyping import transform as tf, qa
 from dataclasses import dataclass
+from databricks.sdk.runtime import *
+from sparkpl.converter import spark_to_polars
 
 @dataclass
 class WrangleResult:
@@ -11,7 +13,7 @@ class WrangleResult:
     submissions_to_fuzzy: pl.DataFrame
     past_rostered: pl.DataFrame
 
-def wrangle_phl(pull_res):
+def wrangle_phl(pull_res, dbx=False):
     """ Wrangle PHL
 
     Usage
@@ -66,8 +68,15 @@ def wrangle_phl(pull_res):
         )
     )
 
-    # filter out the ones already pushed to WDRS
-    old = pull_res.con.sql("SELECT * FROM rostered_tbl").pl()
+    if dbx:
+        spark_df = spark.sql("SELECT * FROM tc_resp_net_prod.diqa.rostered_tbl")
+        old = spark_to_polars(spark_df)
+        rs = spark.sql("SELECT * FROM tc_resp_net_prod.diqa.received_submissions")
+        received_submissions = spark_to_polars(rs)
+    else:
+        # filter out the ones already pushed to WDRS
+        old = pull_res.con.sql("SELECT * FROM rostered_tbl").pl()
+        received_submissions = pull_res.con.sql("SELECT * FROM received_submissions").pl()
 
     
     transformed_df_filtered = (
@@ -82,6 +91,21 @@ def wrangle_phl(pull_res):
             how='left'
         )
         .filter((pl.col('CASE_ID').is_null()))
+        # .join(
+        #     received_submissions,
+        #     # i cant check on specimen collection date anymore cus some labs dont send one :)
+        #     # so, we're assuming that submission_number can only be used once per lab test
+        #     # left_on=['submission_number', 'SPECIMEN_COLLECTION_DTTM'],
+        #     # right_on=['submission_number', 'submitted_collection_date'],
+        #     on='submission_number',
+        #     how='anti'
+        # )
+        .join(
+            pull_res.respnet.select(["SPECIMEN__ID__ACCESSION__NUM__MANUAL"]),
+            left_on='submission_number',
+            right_on="SPECIMEN__ID__ACCESSION__NUM__MANUAL",
+            how='anti'
+        )
     )
 
     # config for col names
@@ -143,6 +167,13 @@ def wrangle_phl(pull_res):
         .filter(pl.col('WDRS_RESULT_SUMMARY')!='G_NEGATIVE')
         .filter(pl.col('WDRS_RESULT')!='G_FLU_ND')
     )
+    # 
+    # TAG THE COLUMNS WITH SUFFIX _og_transform SO THAT WE CAN SEE EXACTLY WHICH COLS WERE TRANSFORMED!!!!!!! OTHERWISE THEY GET LOST IN THE SEA OF RANDOM JOINS
+    no_qa_issues = no_qa_issues.rename({
+        col: f'{col}_og_transform'
+        for col in no_qa_issues.collect_schema().names()
+        if col not in ['submission_number', 'internal_create_date']
+    })
     # filter where qa_flag is True
     qa_issues = (
         apply_qa
@@ -190,7 +221,7 @@ def wrangle_phl(pull_res):
             pl.when(
                 # (pl.col('SubmitterName').str.contains(main_labs)) &
                 # check if names columns have numbers in them.. if they do, send to ID matching
-                ((pl.col("PatientFirstName").str.contains(r"\d")) | (pl.col("PatientLastName").str.contains(r"\d")))
+                ((pl.col("PatientFirstName_og_transform").str.contains(r"\d")) | (pl.col("PatientLastName_og_transform").str.contains(r"\d")))
                 # this makes WA1087891 slip through, it doesn't have a birth date but does have a number. it should be sent
                 # through to fuzzy matching
                 # i had it this way because missing birthdates shouldnt be sent to matching. figure out a way to flag these ones for review
@@ -201,6 +232,7 @@ def wrangle_phl(pull_res):
             .alias('send_to_id_matching')
         )
     )
+
     # check for WA1087891 it should go through fuzzy matching, not id matching
 
     # only take the names to match. will join back to transformed_df to get the full data
@@ -211,12 +243,12 @@ def wrangle_phl(pull_res):
         .select([
             'submission_number',
             'internal_create_date',
-            'PatientFirstName',
-            'PatientLastName',
-            'PatientBirthDate',
-            'SpecimenDateCollected',
-            'SpecimenDateReceived',
-            'SubmitterPatientNumber'
+            'PatientFirstName_og_transform',
+            'PatientLastName_og_transform',
+            'PatientBirthDate_og_transform',
+            'SpecimenDateCollected_og_transform',
+            'SpecimenDateReceived_og_transform',
+            'SubmitterPatientNumber_og_transform'
         ])
     )
 
@@ -228,23 +260,13 @@ def wrangle_phl(pull_res):
         past_rostered=old
     )
 
-def combine_the_rosters(rematch,res, reviewed_roster):
-    # If there are any records to roster or in rematch roster, combine them
-    if len(rematch.rematch_combined_roster)>0 and len(res.combined_roster) > 0:
+def combine_the_rosters(res, reviewed_roster):
+    # you need to make every single column a string or else the whole process will freak out
 
-        combined = (pl.concat([res.combined_roster,rematch.rematch_combined_roster],how='diagonal'))
+    # Take the roster that has ID matches and fuzzy matches and create a roster from them
+    if len(res.combined_roster) > 0:
 
-        print('rematch records found, append to roster')
-        create_roster = (
-            tf.create_roster(
-                matched_and_transformed_df=combined,
-                respnet=res.pull_res.respnet
-            )
-        )
-
-        roster = (tf.dedup_roster(roster_inp=create_roster,reference_inp=res.pull_res.respnet))
-
-    elif len(rematch.rematch_combined_roster)==0 and len(res.combined_roster) > 0:
+        print('Create roster')
         create_roster = (
             tf.create_roster(
                 matched_and_transformed_df=res.combined_roster,
@@ -254,15 +276,19 @@ def combine_the_rosters(rematch,res, reviewed_roster):
 
         roster = (tf.dedup_roster(roster_inp=create_roster,reference_inp=res.pull_res.respnet))
 
-    elif len(rematch.rematch_combined_roster)==0 and len(res.combined_roster)==0:
-        print('Exit: both rematch and normal roster are empty')
+    elif len(res.combined_roster)==0:
+        print('Exit: normal roster is empty')
 
         roster = pl.DataFrame()
+
 
     # If there are any records in manually reviewed_roster, combine it with the main roster
     if len(roster) > 0 and len(reviewed_roster)>0:
         print("Add reviewed records to roster")
-        final_roster = pl.concat([roster,reviewed_roster])
+        final_roster = pl.concat([
+            roster,
+            reviewed_roster
+        ])
 
     elif len(roster)==0 and len(reviewed_roster)>0:
         print("Completed manual reviews record found, but no regular roster")
@@ -274,5 +300,6 @@ def combine_the_rosters(rematch,res, reviewed_roster):
 
     else:
         final_roster = pl.DataFrame()
+
 
     return final_roster

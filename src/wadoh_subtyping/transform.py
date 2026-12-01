@@ -1690,7 +1690,7 @@ def create_roster(matched_and_transformed_df: pl.DataFrame, respnet: pl.DataFram
             ORDERING_FACILITY=None,
             SPECIMEN_COLLECTION_DTTM=pl.col('SPECIMEN_COLLECTION_DTTM'),
             SPECIMEN_RECEIVED_DTTM=pl.col('SPECIMEN_RECEIVED_DTTM'),
-            SPECIMEN_ID_ACCESSION_NUM_MANUAL=None,
+            SPECIMEN_ID_ACCESSION_NUM_MANUAL=pl.col('submission_number'),
             WDRS_SPECIMEN_TYPE=pl.col('WDRS_SPECIMEN_TYPE'),
             SPECIMEN_TYPE=pl.lit(""),
             WDRS_SPECIMEN_SOURCE=pl.col('WDRS_SPECIMEN_SOURCE'),
