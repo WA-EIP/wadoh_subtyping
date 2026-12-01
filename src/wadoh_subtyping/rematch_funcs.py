@@ -3,6 +3,9 @@ from wadoh_subtyping import helpers
 from dataclasses import dataclass
 from datetime import date
 from wadoh_raccoon import dataframe_matcher as dfm
+from databricks.sdk.runtime import *
+from sparkpl.converter import spark_to_polars
+import polars.selectors as cs
 
 @dataclass
 class RematchResult:
@@ -14,8 +17,13 @@ class RematchResult:
     rematch_combined_roster: pl.DataFrame
 
 
-def rematch(pull_res):
-    no_match_reprocess = pull_res.con.sql('SELECT * FROM no_match_tbl WHERE match_found = FALSE').pl()
+def rematch(pull_res, dbx=False):
+    if dbx:
+        spark_df = spark.sql("SELECT * FROM tc_resp_net_prod.diqa.no_match_tbl WHERE match_found = FALSE")
+        no_match_reprocess = spark_to_polars(spark_df)
+    else:
+        # filter out the ones already pushed to WDRS
+        no_match_reprocess = pull_res.con.sql('SELECT * FROM no_match_tbl WHERE match_found = FALSE').pl()
 
     submissions_to_fuzzy = (
         no_match_reprocess
@@ -284,12 +292,12 @@ def rematch(pull_res):
         )
 
     return RematchResult(
-        no_match_reprocess=no_match_reprocess,
-        rematch_matched_review_df=rematch_matched_review_df, 
-        rematch_without_demo_df=rematch_without_demo_df, 
-        rematch_matched_none=rematch_matched_none, 
-        rematch_matched_roster=rematch_matched_roster,
-        rematch_combined_roster=rematch_combined_roster
+        no_match_reprocess=no_match_reprocess.with_columns((cs.integer()).cast(pl.String)),
+        rematch_matched_review_df=rematch_matched_review_df.with_columns((cs.integer()).cast(pl.String)), 
+        rematch_without_demo_df=rematch_without_demo_df.with_columns((cs.integer()).cast(pl.String)), 
+        rematch_matched_none=rematch_matched_none.with_columns((cs.integer()).cast(pl.String)), 
+        rematch_matched_roster=rematch_matched_roster.with_columns((cs.integer()).cast(pl.String)),
+        rematch_combined_roster=rematch_combined_roster.with_columns((cs.integer()).cast(pl.String))
     )
 
 def write_rematch(rematch_res,pull_res):

@@ -239,7 +239,7 @@ def write_phl(pull_res,w_res,main_res, manual_reviewed):
 
         pull_res.con.register(
             "fuzzy_without_demo_df", # register the name of the df into duckdb's register
-            helpers.align_to_duckdb( # there may be many many columns that we don't need to add to duckdb. just take the cols necessary
+            helpers.align_to_duckdb( # there may be many many columns that we don't need to add to duckdb just take the cols necessary
                 main_res.fuzzy_without_demo_df_full,
                 pull_res.con.sql('SELECT * FROM fuzzy_without_demo_tbl LIMIT 0').pl().columns
             )
@@ -257,6 +257,42 @@ def write_phl(pull_res,w_res,main_res, manual_reviewed):
             source_view='fuzzy_without_demo_df',
             join_key='submission_number'
         )
+    
+def dbx_write(table_sources):
+    """
+    Append data from Spark temp views into Unity Catalog tables.
+
+    Parameters
+    ----------
+    table_sources : dict
+        Mapping of target table names to source view names.
+    Examples
+    --------
+    table_sources = {
+            "vsp_tracker": "tracker_temp",
+            "vsp_submissions": "submissions_temp",
+            "vsp_users": "users_temp"
+        }
+    """
+
+    for table, (df, source_view) in table_sources.items():
+        # Convert Polars to Spark
+        spark_df = polars_to_spark(df)
+
+        # Create temp view for the SQL insert
+        spark_df.createOrReplaceTempView(source_view)
+
+        print(f'Appending rows to {table} in Unity Catalog')
+
+        helpers.safe_insert_sql_uc(
+            spark=spark,
+            catalog='tc_resp_net_prod',
+            schema='diqa',
+            table=table,
+            source_view=source_view,
+            join_key='submission_number'
+        )
+        
 
 def combine_and_write(rematch,res, final_roster, manual_reviewed, manual, folder):
     try: 
