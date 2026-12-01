@@ -1,3 +1,17 @@
+# [0.4.0](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.3.6...v0.4.0) (2026-12-01)
+
+
+### Bug Fixes
+
+* put transformations after matching ([414f048](https://github.com/WA-EIP/wadoh_subtyping/commit/414f0481ba7bdf0a2d786062770bbe99551856e6))
+
+
+### Features
+
+* writing functions ([7e3d597](https://github.com/WA-EIP/wadoh_subtyping/commit/7e3d597802c4b3b2a504d10bf2b23daf136cb16f))
+
+
+
 ## [0.3.6](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.3.5...v0.3.6) (2026-07-22)
 
 
@@ -31,15 +45,6 @@
 ### Bug Fixes
 
 * add pyyaml ([7c12ea5](https://github.com/WA-EIP/wadoh_subtyping/commit/7c12ea58cda2fb46827524c323369c5a510b83ba))
-
-
-
-## [0.3.2](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.3.1...v0.3.2) (2026-06-03)
-
-
-### Bug Fixes
-
-* trigger pkg build ([e1a5bf2](https://github.com/WA-EIP/wadoh_subtyping/commit/e1a5bf2aa1a702b318e065927a6d1f0ebed649d4))
 
 
 
