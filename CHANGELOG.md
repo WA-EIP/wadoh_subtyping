@@ -1,3 +1,12 @@
+# [0.5.0](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.4.0...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* add databricks functions ([713ad05](https://github.com/WA-EIP/wadoh_subtyping/commit/713ad053708728911898dfae6975e332e5ee96be))
+
+
+
 # [0.4.0](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.3.6...v0.4.0) (2026-12-01)
 
 
@@ -36,15 +45,6 @@
 ### Bug Fixes
 
 * add duckdb ([ed3ceaf](https://github.com/WA-EIP/wadoh_subtyping/commit/ed3ceaf823b9de34764ecc72bd1b7798caae2425))
-
-
-
-## [0.3.3](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.3.2...v0.3.3) (2026-06-03)
-
-
-### Bug Fixes
-
-* add pyyaml ([7c12ea5](https://github.com/WA-EIP/wadoh_subtyping/commit/7c12ea58cda2fb46827524c323369c5a510b83ba))
 
 
 
