@@ -1,3 +1,12 @@
+## [0.5.1](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.5.0...v0.5.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* assign dataclass to MainResult ([bcff5d2](https://github.com/WA-EIP/wadoh_subtyping/commit/bcff5d2243daf1d54783f8e6e7c90584099da856))
+
+
+
 # [0.5.0](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.4.0...v0.5.0) (2026-12-02)
 
 
@@ -36,15 +45,6 @@
 ### Bug Fixes
 
 * make extract dbx/local agnostic, fix matching funcs ([2d83bf3](https://github.com/WA-EIP/wadoh_subtyping/commit/2d83bf39580b9c76f4821637bfd8c8d40fab995e))
-
-
-
-## [0.3.4](https://github.com/WA-EIP/wadoh_subtyping/compare/v0.3.3...v0.3.4) (2026-06-04)
-
-
-### Bug Fixes
-
-* add duckdb ([ed3ceaf](https://github.com/WA-EIP/wadoh_subtyping/commit/ed3ceaf823b9de34764ecc72bd1b7798caae2425))
 
 
 
