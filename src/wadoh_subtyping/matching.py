@@ -9,7 +9,7 @@ from wadoh_raccoon import dataframe_matcher as dfm
 # no_match_df = pl.read_csv('tests/data/fuzzy/no_match_df.csv')
 # df_pos_sars_cases = pl.read_csv('tests/data/fuzzy/reference_test_data.csv')
 
-# @dataclass
+@dataclass
 class MainResult:
     pull_res: object
     w_res: object
